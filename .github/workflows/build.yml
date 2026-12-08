@@ -54,7 +54,14 @@ jobs:
 
       - name: Pruebas
         working-directory: project
-        run: gradle test --continue --stacktrace 2>&1 | tee ../test.log
+        # Las pruebas de base de datos descargan Android desde internet; si falla, se reintenta.
+        run: |
+          for intento in 1 2 3; do
+            if gradle test --continue --stacktrace 2>&1 | tee ../test.log; then exit 0; fi
+            echo "::warning::Intento $intento de las pruebas fallido."
+            sleep 30
+          done
+          exit 1
 
       - name: Lint
         working-directory: project
