@@ -49,7 +49,30 @@ jobs:
 
       - name: Pruebas
         working-directory: project
-        run: gradle test --continue --stacktrace 2>&1 | tee ../test.log
+        run: |
+          rm -f ../test.log
+          set +e
+
+          for attempt in 1 2; do
+            echo "::group::Pruebas (intento ${attempt}/2)"
+            gradle test --continue --stacktrace 2>&1 | tee ../test.log
+            test_status=${PIPESTATUS[0]}
+            echo "::endgroup::"
+
+            if [ "$test_status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if [ "$attempt" -eq 1 ] && grep -Eq \
+              'MavenArtifactFetcher|HttpURLConnection|java\.io\.IOException|android-all|Could not (download|resolve)' \
+              ../test.log; then
+              echo "Se detectó un fallo transitorio al descargar una dependencia de Robolectric; reintentando..."
+              sleep 20
+              continue
+            fi
+
+            exit "$test_status"
+          done
 
       - name: Lint
         working-directory: project
